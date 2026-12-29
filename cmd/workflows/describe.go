@@ -3,6 +3,7 @@ package workflows
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"text/tabwriter"
 	"time"
@@ -21,12 +22,21 @@ func Describe(projectID, wfID string) {
 }
 
 func prettyPrintPipelineList(jsonList []byte) {
+	utils.Check(writePipelineList(os.Stdout, jsonList))
+}
+
+func writePipelineList(out io.Writer, jsonList []byte) error {
 	j := models.PipelinesListV1Alpha{}
-	err := json.Unmarshal(jsonList, &j)
-	utils.Check(err)
+	if err := json.Unmarshal(jsonList, &j); err != nil {
+		return err
+	}
+
+	if len(j) == 0 {
+		return fmt.Errorf("no pipelines found for workflow")
+	}
 
 	const padding = 3
-	w := tabwriter.NewWriter(os.Stdout, 0, 0, padding, ' ', 0)
+	w := tabwriter.NewWriter(out, 0, 0, padding, ' ', 0)
 
 	fmt.Fprintf(w, "Label: %s\n\n", j[0].Label)
 	fmt.Fprintln(w, "PIPELINE ID\tPIPELINE NAME\tCREATION TIME\tSTATE")
@@ -37,6 +47,8 @@ func prettyPrintPipelineList(jsonList []byte) {
 	}
 
 	if err := w.Flush(); err != nil {
-		fmt.Printf("Error flushing when pretty printing workflow: %v\n", err)
+		return fmt.Errorf("error flushing when pretty printing workflow: %w", err)
 	}
+
+	return nil
 }
